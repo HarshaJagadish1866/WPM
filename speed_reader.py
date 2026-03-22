@@ -33,6 +33,15 @@ def tokenize(text: str) -> list[str]:
     return [w for w in re.split(r"\s+", text.strip()) if w]
 
 
+def tokenize_with_positions(text: str) -> list[tuple[str, int, int]]:
+    """
+    Return list of (word, start_char, end_char) for every non-blank token.
+    Positions are relative to the start of `text`.
+    """
+    return [(m.group(), m.start(), m.end())
+            for m in re.finditer(r"\S+", text)]
+
+
 def highlight_index(word: str) -> int:
     """
     Find the index of the letter to fix the eye on (Spritz-style ORP).
@@ -81,6 +90,7 @@ class SpeedReaderApp:
         self.root.minsize(780, 560)
 
         self._words: list[str] = []
+        self._word_positions: list[tuple[int,int]] = []  # (start_char, end_char)
         self._index  = 0
         self._running = False
         self._paused  = False
@@ -116,6 +126,12 @@ class SpeedReaderApp:
         )
         self.text_input.pack(fill="both", expand=True, padx=4, pady=4)
         self.text_input.insert("1.0", self._placeholder())
+        # Tag for the currently flashing word
+        self.text_input.tag_config(
+            "current_word",
+            background="#ff3c3c", foreground="#0d0d0d",
+            font=(self.FONT_FAMILY, 10, "bold")
+        )
 
         # ── Controls row ──
         ctrl = tk.Frame(self.root, bg=self.BG)
@@ -225,6 +241,18 @@ class SpeedReaderApp:
         for lbl in (self.lbl_before, self.lbl_focal, self.lbl_after):
             lbl.config(text="")
 
+    def _highlight_text_word(self, word_idx: int):
+        """Highlight the current word in the source text box and scroll to it."""
+        self.text_input.tag_remove("current_word", "1.0", "end")
+        if word_idx < 0 or word_idx >= len(self._word_positions):
+            return
+        start_char, end_char = self._word_positions[word_idx]
+        # Convert char offsets to tkinter line.col indices
+        start_idx = f"1.0 + {start_char} chars"
+        end_idx   = f"1.0 + {end_char} chars"
+        self.text_input.tag_add("current_word", start_idx, end_idx)
+        self.text_input.see(start_idx)  # auto-scroll
+
     def _update_stats(self, idx: int, total: int, wpm: int):
         pct = (idx / total * 100) if total else 0
         self._progress.set(pct)
@@ -262,6 +290,7 @@ class SpeedReaderApp:
 
             word = words[idx]
             self.root.after(0, self._display_word, word)
+            self.root.after(0, self._highlight_text_word, idx)
             self.root.after(0, self._update_stats, idx + 1, total, wpm)
 
             # Slightly longer pause on sentence-ending punctuation
@@ -277,6 +306,7 @@ class SpeedReaderApp:
 
     def _on_complete(self):
         self._running = False
+        self.text_input.tag_remove("current_word", "1.0", "end")
         self.lbl_before.config(text="")
         self.lbl_focal.config(text="✓", fg=self.ACCENT)
         self.lbl_after.config(text="")
@@ -298,7 +328,9 @@ class SpeedReaderApp:
             messagebox.showwarning("No text", "Please paste some text first.")
             return
 
-        self._words   = tokenize(raw)
+        tokens = tokenize_with_positions(raw)
+        self._words          = [t[0] for t in tokens]
+        self._word_positions = [(t[1], t[2]) for t in tokens]
         self._index   = 0
         self._running = True
         self._paused  = False
@@ -316,6 +348,7 @@ class SpeedReaderApp:
         self._paused  = False
         self._index   = 0
         self._clear_display()
+        self.text_input.tag_remove("current_word", "1.0", "end")
         self._progress.set(0)
         self.lbl_stats.config(text="0 / 0 words  •  0 WPM")
 
