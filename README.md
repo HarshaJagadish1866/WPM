@@ -38,6 +38,14 @@ Over time, your brain stops reaching for the inner voice and starts recognizing 
 - 🖤 **Dark theme** — easy on the eyes during long sessions
 
 ---
+Final Mental Model
+| Stage       | Speed       | What Happens                 |
+| ----------- | ----------- | ---------------------------- |
+| 200 WPM     | Normal      | Full understanding           |
+| 300–400 WPM | Optimized   | Efficient reading            |
+| 500–700 WPM | Skimming    | Partial comprehension        |
+| 800+ WPM    | Recognition | Almost no deep understanding |
+---
 
 ## Getting Started
 
